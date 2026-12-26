@@ -678,7 +678,7 @@ async function loadBookFromUrl(targetId) {
   const catalog = await fetchCatalog();
 
   if (!id) {
-    id = catalog?.[0]?.id || "demo";
+    id = catalog?.[0]?.id || "";
   }
 
   currentBookId = id;
