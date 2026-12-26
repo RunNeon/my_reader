@@ -635,7 +635,7 @@ async function renderCatalog() {
 
   if (!entries || !entries.length) {
     entries = [];
-    const candidates = [...new Set(["demo", currentBookId].filter(Boolean))];
+    const candidates = [...new Set([currentBookId].filter(Boolean))];
     for (const id of candidates) {
       try {
         const r = await fetch(`./books/${id}.json`, { cache: "no-cache" });
