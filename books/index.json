@@ -1,9 +1,13 @@
 {
   "books": [
     {
-      "id": "chapter-3",
+      "id": "chapter-",
       "title": "Глава третья",
       "subtitle": "Пример рассказа"
     }
+  "books": [  
+      "id": "demo",
+      "title": "Глава четвертая",
+      "subtitle": "Пример рассказа"
   ]
 }
