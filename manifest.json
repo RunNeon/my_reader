@@ -1,6 +1,7 @@
 {
   "name": "Книга — читатель",
   "short_name": "Книга",
+  "scope": "./",
   "start_url": "./reader.html",
   "display": "standalone",
   "background_color": "#211a16",
@@ -8,9 +9,9 @@
   "lang": "ru",
   "icons": [
     {
-      "src": "./icon.svg",
+      "src": "./icon.png",
       "sizes": "any",
-      "type": "image/svg+xml",
+      "type": "image/png+xml",
       "purpose": "any maskable"
     }
   ]
