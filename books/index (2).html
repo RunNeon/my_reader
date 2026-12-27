@@ -1,0 +1,842 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#211a16">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Книга">
+<link rel="manifest" href="./manifest.json">
+<link rel="icon" type="image/png" href="./icon.png">
+<link rel="apple-touch-icon" href="./icon.png">
+<title>Книга — читатель</title>
+<style>
+:root{
+  --paper:#eee2c6;
+  --ink:#30271e;
+  --gold:#c5a36a;
+  --sat:env(safe-area-inset-top, 0px);
+  --sab:env(safe-area-inset-bottom, 0px);
+  --sal:env(safe-area-inset-left, 0px);
+  --sar:env(safe-area-inset-right, 0px);
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;margin:0;overscroll-behavior:none}
+body{
+  color:#eee8dc;
+  background:radial-gradient(ellipse at 50% 42%,#514137 0,#302720 43%,#171311 100%);
+  font-family:Georgia,"Times New Roman",serif;
+  overflow:hidden;
+  user-select:none;
+}
+button{font:inherit}
+#home,#reader{
+  position:absolute;
+  inset:0;
+  display:grid;
+  place-items:center;
+  transition:opacity .35s ease,transform .45s ease;
+}
+#home{z-index:2;padding:calc(16px + var(--sat)) calc(16px + var(--sar)) calc(16px + var(--sab)) calc(16px + var(--sal))}
+#home.hidden{opacity:0;pointer-events:none;transform:scale(1.08)}
+.desk-glow{position:absolute;width:min(78vw,1000px);height:min(55vh,550px);border-radius:50%;background:#a27b4a12;filter:blur(55px)}
+.book-cover{
+  position:relative;
+  width:min(43vw,390px);
+  min-width:250px;
+  aspect-ratio:.70;
+  cursor:pointer;
+  border:1px solid #8e7048;
+  border-radius:5px 13px 13px 5px;
+  background:linear-gradient(90deg,#17100d 0,#3a261c 5%,#553a29 10%,#342219 16%,#513725 50%,#2d1d16 100%);
+  box-shadow:inset 7px 0 9px #080605aa,inset -5px 0 8px #120b08,18px 22px 35px #000b,0 0 0 3px #24170f;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  text-align:center;
+  transform:perspective(900px) rotateY(-7deg) rotateX(2deg);
+  transition:transform .35s,filter .35s;
+}
+.book-cover:hover{transform:perspective(900px) rotateY(-2deg) rotateX(1deg) translateY(-7px);filter:brightness(1.12)}
+.book-cover:before{content:"";position:absolute;left:8%;top:3%;bottom:3%;width:7px;border-left:1px solid #b18b5c66;border-right:1px solid #100a07aa}
+.cover-frame{position:absolute;inset:7%;border:1px solid #b18b5c99;box-shadow:inset 0 0 0 4px #2b1b14,inset 0 0 0 5px #b18b5c55}
+.cover-title{position:relative;padding:25px 35px;color:#dfc89e;text-shadow:0 2px 3px #090503;letter-spacing:.09em;text-transform:uppercase;font-size:clamp(20px,3vw,30px);line-height:1.45;overflow-wrap:anywhere}
+.cover-title small{display:block;font-size:10px;letter-spacing:.28em;margin-bottom:25px;color:#bda276}
+.hint{position:absolute;bottom:7%;font:12px Arial,sans-serif;letter-spacing:.12em;color:#d4c3a4aa}
+.home-actions{
+  position:absolute;
+  bottom:calc(48px + var(--sab));
+  display:flex;
+  gap:10px;
+  flex-wrap:wrap;
+  justify-content:center;
+  padding:0 16px;
+}
+#installBtn{display:none}
+#status{
+  position:absolute;
+  bottom:calc(18px + var(--sab));
+  left:50%;
+  transform:translateX(-50%);
+  font:12px Arial,sans-serif;
+  color:#d8c8a8;
+  text-align:center;
+  width:min(92vw,760px);
+}
+#reader{
+  opacity:0;
+  pointer-events:none;
+  transform:scale(.88);
+  z-index:1;
+  padding:calc(52px + var(--sat)) calc(18px + var(--sar)) calc(62px + var(--sab)) calc(18px + var(--sal));
+}
+#reader.visible{opacity:1;pointer-events:auto;transform:scale(1)}
+.spread{
+  position:relative;
+  width:min(96vw,1500px);
+  height:100%;
+  max-height:900px;
+  display:grid;
+  grid-template-columns:1fr 1fr;
+  filter:drop-shadow(0 22px 28px #0009);
+  perspective:1800px;
+  touch-action:pan-y;
+}
+.page{
+  position:relative;
+  overflow:hidden;
+  color:var(--ink);
+  padding:clamp(24px,4.5vw,72px) clamp(20px,4.5vw,74px);
+  background:radial-gradient(ellipse at 15% 12%,#fff8 0,transparent 45%),radial-gradient(ellipse at 90% 85%,#b49a6c18 0,transparent 48%),repeating-linear-gradient(2deg,#ffffff08 0 1px,#7b654508 1px 2px),linear-gradient(100deg,#e4d6b7,#f3e8ce 18%,#eee1c5 78%,#d9c8a6);
+  box-shadow:inset 0 0 22px #9a805044;
+  user-select:text;
+}
+.page.left{border-radius:5px 0 0 5px;background-color:#e8dcc1}
+.page.right{border-radius:0 5px 5px 0;background-image:radial-gradient(ellipse at 85% 12%,#fff9 0,transparent 44%),repeating-linear-gradient(1deg,#ffffff08 0 1px,#7b654508 1px 2px),linear-gradient(260deg,#e2d3b3,#f3e8ce 18%,#eee1c5 78%,#dfcfaf)}
+.spread:after{content:"";position:absolute;z-index:3;top:0;bottom:0;left:50%;width:30px;transform:translateX(-50%);background:linear-gradient(90deg,#5b472b20,#3d2c1b35 48%,#fff2 100%);pointer-events:none}
+.page-content{height:100%;overflow:hidden}
+.page h1,.page h2,.page h3,.page h4{font-weight:normal;text-align:center;line-height:1.3;margin:0 0 22px;break-after:avoid}
+.page h1{font-size:clamp(22px,2.4vw,34px)}.page h2{font-size:clamp(19px,2.1vw,30px)}.page h3{font-size:clamp(17px,1.8vw,25px)}
+.page p,.page li,.page blockquote{font-size:var(--reader-font-size, clamp(15px,1.22vw,19px));line-height:1.75;text-align:justify;margin:0 0 1em}
+.page p{text-indent:1.5em}
+.page p.continued{text-indent:0}
+.page ul,.page ol{padding-left:1.7em}
+.page img{display:block;max-width:100%;max-height:42vh;object-fit:contain;margin:1em auto}
+.page blockquote{margin:1em 1.5em;font-style:italic}
+.page-number{position:absolute;bottom:16px;left:0;right:0;text-align:center;font-size:13px;color:#806e50;pointer-events:none}
+.top-bar{
+  position:absolute;
+  top:calc(10px + var(--sat));
+  left:calc(12px + var(--sal));
+  right:calc(12px + var(--sar));
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  gap:8px;
+  z-index:5;
+}
+.top-left,.font-controls{display:flex;gap:6px;align-items:center}
+#toolbar{
+  position:absolute;
+  bottom:calc(10px + var(--sab));
+  left:50%;
+  transform:translateX(-50%);
+  display:flex;
+  align-items:center;
+  gap:10px;
+  font:13px Arial,sans-serif;
+  color:#e8ddc9;
+  white-space:nowrap;
+  z-index:5;
+}
+.toolbtn{
+  border:1px solid #c9b58c66;
+  background:#2a211bd9;
+  color:#eee2ca;
+  padding:8px 14px;
+  border-radius:4px;
+  cursor:pointer;
+}
+.toolbtn:hover:not(:disabled){background:#49392b}
+.toolbtn:disabled{opacity:.35;cursor:default}
+.toolbtn.compact{padding:7px 11px;min-width:36px}
+#progress{width:120px;accent-color:#c5a36a}
+
+/* Каталог */
+#catalogModal{
+  display:none;
+  position:fixed;
+  inset:0;
+  z-index:30;
+  background:#120e0cd9;
+  backdrop-filter:blur(4px);
+  padding:calc(20px + var(--sat)) 16px calc(20px + var(--sab));
+  overflow:auto;
+}
+.catalog-card{
+  max-width:680px;
+  margin:0 auto;
+  background:#211a16;
+  border:1px solid #c9b58c66;
+  border-radius:8px;
+  padding:20px;
+  box-shadow:0 18px 40px #000b;
+}
+.catalog-head{
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  gap:12px;
+  margin-bottom:14px;
+}
+.catalog-head h2{margin:0;font-weight:normal;color:#dfc89e;font-size:20px}
+#catalogList{display:grid;gap:10px}
+.catalog-item{
+  text-align:left;
+  padding:12px 14px;
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  gap:12px;
+  width:100%;
+}
+.catalog-item.active{border-color:#c5a36a;background:#3a2d22}
+.catalog-title{font-size:15px;color:#dfc89e}
+.catalog-sub{font-size:12px;color:#c9b58c;margin-top:2px}
+.catalog-meta{font:11px Arial,sans-serif;color:#bda276;white-space:nowrap}
+
+#toast{
+  position:fixed;
+  bottom:calc(62px + var(--sab));
+  left:50%;
+  transform:translateX(-50%);
+  background:#211a16f2;
+  color:#e8ddc9;
+  border:1px solid #c9b58c66;
+  padding:7px 14px;
+  border-radius:4px;
+  font:12px Arial,sans-serif;
+  opacity:0;
+  pointer-events:none;
+  transition:opacity .25s;
+  z-index:40;
+}
+#toast.show{opacity:1}
+@media(max-width:760px){
+  .spread{width:96vw;grid-template-columns:1fr}
+  .page.left{display:none}
+  .spread:after{display:none}
+  .page{border-radius:5px!important;padding:24px 20px 38px}
+  #reader{padding:calc(52px + var(--sat)) calc(6px + var(--sar)) calc(58px + var(--sab)) calc(6px + var(--sal))}
+  #toolbar{gap:6px}
+  .toolbtn{padding:8px 10px}
+  #progress{width:70px}
+}
+</style>
+</head>
+<body>
+<section id="home">
+  <div class="desk-glow"></div>
+  <div class="book-cover" id="openBook" role="button" tabindex="0" aria-label="Открыть книгу">
+    <div class="cover-frame"></div>
+    <div class="cover-title"><small>КНИГА</small><span id="coverName">Загрузка…</span></div>
+    <div class="hint">НАЖМИТЕ, ЧТОБЫ ОТКРЫТЬ</div>
+  </div>
+  <div class="home-actions">
+    <button class="toolbtn" id="openCatalogHome">Каталог рассказов</button>
+    <button class="toolbtn" id="installBtn">Установить на экран</button>
+  </div>
+  <div id="status">Режим чтения</div>
+</section>
+
+<div id="catalogModal" role="dialog" aria-modal="true" aria-label="Каталог рассказов">
+  <div class="catalog-card">
+    <div class="catalog-head">
+      <h2>Каталог рассказов</h2>
+      <button class="toolbtn" id="closeCatalog">Закрыть</button>
+    </div>
+    <div id="catalogList"></div>
+  </div>
+</div>
+
+<section id="reader" aria-label="Режим чтения">
+  <div class="top-bar">
+    <div class="top-left">
+      <button class="toolbtn" id="close">← Обложка</button>
+      <button class="toolbtn" id="openCatalogReader">Каталог</button>
+    </div>
+    <div class="font-controls">
+      <button class="toolbtn compact" id="fontDec" title="Уменьшить шрифт">A−</button>
+      <button class="toolbtn compact" id="fontInc" title="Увеличить шрифт">A+</button>
+    </div>
+  </div>
+  <div class="spread" id="spread">
+    <article class="page left"><div class="page-content" id="leftContent"></div><div class="page-number" id="leftNum">1</div></article>
+    <article class="page right"><div class="page-content" id="rightContent"></div><div class="page-number" id="rightNum">2</div></article>
+  </div>
+  <div id="toolbar">
+    <button class="toolbtn" id="prev">← Назад</button>
+    <span id="counter">Стр. 1</span>
+    <input id="progress" type="range" min="0" max="0" value="0" aria-label="Положение в книге">
+    <button class="toolbtn" id="next">Вперёд →</button>
+  </div>
+</section>
+
+<div id="toast"></div>
+
+<script>
+const $ = id => document.getElementById(id);
+const urlParams = new URLSearchParams(location.search);
+const initialBookParam = (urlParams.get("book") || "").replace(/[^a-zA-Z0-9_-]/g, "");
+const FONT_KEY = "reader_font_px";
+
+let currentBookId = initialBookParam || "";
+let rawNodes = [];
+let pages = [];
+let pageIndex = 0;
+let fontPx = Number(localStorage.getItem(FONT_KEY)) || 17;
+let deferredPrompt = null;
+let resizeTimer = null;
+let toastTimer = null;
+
+function isSinglePage() {
+  return window.innerWidth <= 760;
+}
+
+function showToast(msg) {
+  const t = $("toast");
+  t.textContent = msg;
+  t.classList.add("show");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.remove("show"), 1900);
+}
+
+function applyFontSize() {
+  fontPx = Math.max(13, Math.min(28, fontPx));
+  document.documentElement.style.setProperty("--reader-font-size", fontPx + "px");
+  localStorage.setItem(FONT_KEY, String(fontPx));
+}
+
+function saveProgress() {
+  if (!currentBookId) return;
+  try {
+    localStorage.setItem(`reader_pos_${currentBookId}`, String(pageIndex));
+  } catch (_) {}
+}
+
+function loadProgress(id) {
+  try {
+    return Number(localStorage.getItem(`reader_pos_${id}`)) || 0;
+  } catch (_) {
+    return 0;
+  }
+}
+
+function setBookQuery(id) {
+  const url = new URL(location.href);
+  url.searchParams.set("book", id);
+  history.replaceState({}, "", url);
+}
+
+function cleanHTML(html) {
+  const parsed = new DOMParser().parseFromString(html, "text/html");
+  const allowed = new Set(["P","H1","H2","H3","H4","STRONG","B","EM","I","U","S","SUP","SUB","BR","UL","OL","LI","BLOCKQUOTE","IMG","SPAN","HR"]);
+  const allowedStyles = new Set(["font-weight","font-style","text-decoration","text-align","font-size","font-family","line-height","margin-left","text-indent"]);
+  function clean(node) {
+    [...node.childNodes].forEach(child => {
+      if (child.nodeType === Node.ELEMENT_NODE) {
+        if (!allowed.has(child.tagName)) { child.replaceWith(...child.childNodes); return; }
+        [...child.attributes].forEach(a => {
+          if (child.tagName === "IMG" && (a.name === "src" || a.name === "alt")) {
+            if (a.name === "src" && !/^data:image\/|^https?:\/\//i.test(a.value)) child.removeAttribute(a.name);
+            return;
+          }
+          if (a.name === "style") {
+            const kept = [];
+            a.value.split(";").forEach(pair => {
+              const idx = pair.indexOf(":");
+              if (idx === -1) return;
+              const prop = pair.slice(0, idx).trim().toLowerCase();
+              const val = pair.slice(idx + 1).trim();
+              if (allowedStyles.has(prop) && val) kept.push(`${prop}:${val}`);
+            });
+            if (kept.length) child.setAttribute("style", kept.join(";"));
+            else child.removeAttribute("style");
+            return;
+          }
+          if (a.name === "class" && a.value === "continued") return;
+          child.removeAttribute(a.name);
+        });
+        clean(child);
+      } else if (child.nodeType !== Node.TEXT_NODE) {
+        child.remove();
+      }
+    });
+  }
+  clean(parsed.body);
+  return [...parsed.body.childNodes].filter(n => n.nodeType === Node.ELEMENT_NODE && (n.textContent.trim() || n.querySelector?.("img") || n.tagName === "BR" || n.tagName === "HR"));
+}
+
+function extractInlineTokens(node, activeTags = []) {
+  const tokens = [];
+  node.childNodes.forEach(child => {
+    if (child.nodeType === Node.TEXT_NODE) {
+      child.nodeValue.split(/(\s+)/).forEach(part => {
+        if (part !== "") tokens.push({ text: part, tags: activeTags });
+      });
+    } else if (child.nodeType === Node.ELEMENT_NODE) {
+      const tag = child.tagName;
+      if (tag === "BR") {
+        tokens.push({ br: true, tags: activeTags });
+      } else {
+        const attrs = [];
+        if (child.getAttribute("style")) attrs.push(`style="${child.getAttribute("style").replace(/"/g, "&quot;")}"`);
+        tokens.push(...extractInlineTokens(child, [...activeTags, { tag, attrs }]));
+      }
+    }
+  });
+  return tokens;
+}
+
+function escapeHtml(s) {
+  return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+}
+
+function tokensToHtml(tokens) {
+  let html = "";
+  tokens.forEach(tok => {
+    if (tok.br) { html += "<br>"; return; }
+    let open = "", close = "";
+    tok.tags.forEach(t => {
+      open += `<${t.tag.toLowerCase()}${t.attrs.length ? " " + t.attrs.join(" ") : ""}>`;
+      close = `</${t.tag.toLowerCase()}>` + close;
+    });
+    html += open + escapeHtml(tok.text) + close;
+  });
+  return html;
+}
+
+function paginate(nodes) {
+  const pageEl = document.querySelector(".page.right");
+  const styles = getComputedStyle(pageEl);
+  const padTop = parseFloat(styles.paddingTop) || 28;
+  const padBottom = parseFloat(styles.paddingBottom) || 38;
+  const padLeft = parseFloat(styles.paddingLeft) || 24;
+  const padRight = parseFloat(styles.paddingRight) || 24;
+
+  const usableWidth = Math.max(180, pageEl.clientWidth - padLeft - padRight);
+  const usableHeight = Math.max(180, pageEl.clientHeight - padTop - padBottom - 18);
+
+  const measure = document.createElement("div");
+  measure.className = "page-content";
+  measure.style.cssText = `position:fixed;left:-9999px;top:0;visibility:hidden;width:${usableWidth}px;height:auto;overflow:visible;`;
+  pageEl.appendChild(measure);
+
+  const result = [];
+  let current = [];
+
+  const flush = () => {
+    if (current.length) {
+      result.push(current);
+      current = [];
+      measure.replaceChildren();
+    }
+  };
+
+  const splitAndPushParagraph = (pNode) => {
+    if (pNode.querySelector("img")) return false;
+    const tokens = extractInlineTokens(pNode);
+    if (!tokens.length) return false;
+
+    const testP = pNode.cloneNode(false);
+    measure.appendChild(testP);
+
+    let bestIdx = 0;
+    for (let i = 0; i < tokens.length; i++) {
+      testP.innerHTML = tokensToHtml(tokens.slice(0, i + 1));
+      if (measure.scrollHeight > usableHeight) break;
+      bestIdx = i + 1;
+    }
+    measure.removeChild(testP);
+
+    if (bestIdx > 0 && bestIdx < tokens.length) {
+      const part1 = pNode.cloneNode(false);
+      part1.innerHTML = tokensToHtml(tokens.slice(0, bestIdx)).trimEnd();
+      if (part1.textContent.trim().length > 0 || part1.querySelector("br")) current.push(part1);
+      flush();
+
+      const restTokens = tokens.slice(bestIdx);
+      while (restTokens.length && !restTokens[0].br && /^\s+$/.test(restTokens[0].text)) restTokens.shift();
+      if (restTokens.length) {
+        const part2 = pNode.cloneNode(false);
+        part2.classList.add("continued");
+        part2.innerHTML = tokensToHtml(restTokens);
+        processNode(part2);
+      }
+      return true;
+    }
+    return false;
+  };
+
+  const processNode = (node) => {
+    if (node.nodeType === Node.ELEMENT_NODE && node.classList?.contains("manual-break")) {
+      flush();
+      return;
+    }
+    const copy = node.cloneNode(true);
+    measure.appendChild(copy);
+    if (measure.scrollHeight <= usableHeight) {
+      current.push(copy.cloneNode(true));
+      return;
+    }
+    measure.removeChild(copy);
+
+    const canSplit = node.nodeType === Node.ELEMENT_NODE && (node.tagName === "P" || node.tagName === "BLOCKQUOTE") && !node.querySelector("img");
+    if (canSplit && node.textContent.length > 40) {
+      if (splitAndPushParagraph(node)) return;
+    }
+
+    if (current.length) {
+      flush();
+      processNode(node);
+    } else {
+      current.push(copy.cloneNode(true));
+      flush();
+    }
+  };
+
+  for (const node of nodes) processNode(node);
+  flush();
+  measure.remove();
+  return result.length ? result : [[document.createTextNode("Текст пока не добавлен.")]];
+}
+
+function repaginate(keepRatio = true) {
+  if (!rawNodes.length) return;
+  const ratio = pages.length ? pageIndex / pages.length : 0;
+  pages = paginate(rawNodes);
+  if (keepRatio) pageIndex = Math.floor(ratio * pages.length);
+  clampIndex();
+  render();
+}
+
+function clampIndex() {
+  if (isSinglePage()) {
+    pageIndex = Math.max(0, Math.min(pages.length - 1, pageIndex));
+  } else {
+    pageIndex = Math.max(0, Math.min(Math.max(0, Math.ceil(pages.length / 2) - 1) * 2, pageIndex));
+    if (pageIndex % 2 !== 0) pageIndex--;
+  }
+}
+
+function render() {
+  if (!pages.length) return;
+  clampIndex();
+  const single = isSinglePage();
+
+  if (single) {
+    const cur = pages[pageIndex] || [];
+    $("rightContent").replaceChildren(...cur.map(n => n.cloneNode(true)));
+    $("rightNum").textContent = pageIndex + 1;
+    $("counter").textContent = `Стр. ${pageIndex + 1} из ${pages.length}`;
+    $("progress").max = Math.max(0, pages.length - 1);
+    $("progress").value = pageIndex;
+    $("prev").disabled = pageIndex <= 0;
+    $("next").disabled = pageIndex >= pages.length - 1;
+  } else {
+    const left = pages[pageIndex] || [];
+    const right = pages[pageIndex + 1] || [];
+    $("leftContent").replaceChildren(...left.map(n => n.cloneNode(true)));
+    $("rightContent").replaceChildren(...right.map(n => n.cloneNode(true)));
+    $("leftNum").textContent = pageIndex + 1;
+    $("rightNum").textContent = pageIndex + 2;
+    const totalSpreads = Math.max(1, Math.ceil(pages.length / 2));
+    const curSpread = Math.floor(pageIndex / 2);
+    $("counter").textContent = `Разворот ${curSpread + 1} из ${totalSpreads}`;
+    $("progress").max = Math.max(0, totalSpreads - 1);
+    $("progress").value = curSpread;
+    $("prev").disabled = curSpread <= 0;
+    $("next").disabled = curSpread >= totalSpreads - 1;
+  }
+}
+
+function step(dir) {
+  pageIndex += isSinglePage() ? dir : dir * 2;
+  clampIndex();
+  render();
+  saveProgress();
+}
+
+function openBook() {
+  $("home").classList.add("hidden");
+  $("reader").classList.add("visible");
+  if (!pages.length && rawNodes.length) {
+    pages = paginate(rawNodes);
+    pageIndex = loadProgress(currentBookId);
+  }
+  render();
+}
+
+function closeBook() {
+  $("reader").classList.remove("visible");
+  $("home").classList.remove("hidden");
+}
+
+function bustUrl(path) {
+  const sep = path.includes("?") ? "&" : "?";
+  return `${path}${sep}v=${Date.now()}`;
+}
+
+/* Каталог рассказов: сначала ./books/catalog.txt (одна строка через запятую), затем ./books/index.json */
+async function fetchCatalog() {
+  try {
+    const txtRes = await fetch(bustUrl("./books/catalog.txt"), { cache: "no-store" });
+    if (txtRes.ok) {
+      const raw = (await txtRes.text()).replace(/^\uFEFF/, "");
+      const ids = raw
+        .split(/[,\n]+/)
+        .map(s => s.trim().replace(/\.json$/i, "").replace(/[^a-zA-Z0-9_-]/g, ""))
+        .filter(Boolean);
+      const uniqueIds = [...new Set(ids)];
+      if (uniqueIds.length) {
+        return Promise.all(uniqueIds.map(async id => {
+          try {
+            const r = await fetch(bustUrl(`./books/${id}.json`), { cache: "no-store" });
+            if (r.ok) {
+              const d = await r.json();
+              return { id, title: d.title || id, subtitle: d.subtitle || "" };
+            }
+          } catch (_) {}
+          return { id, title: id, subtitle: "" };
+        }));
+      }
+    }
+  } catch (_) {}
+
+  try {
+    const res = await fetch(bustUrl("./books/index.json"), { cache: "no-store" });
+    if (!res.ok) return null;
+    const data = await res.json();
+    const list = Array.isArray(data) ? data : (Array.isArray(data.books) ? data.books : []);
+    return list.map(item =>
+      typeof item === "string"
+        ? { id: item.replace(/\.json$/i, ""), title: item.replace(/\.json$/i, ""), subtitle: "" }
+        : {
+            id: String(item.id || item.file || "").replace(/\.json$/i, ""),
+            title: item.title || item.id || "Без названия",
+            subtitle: item.subtitle || ""
+          }
+    ).filter(x => x.id);
+  } catch (_) {
+    return null;
+  }
+}
+
+async function renderCatalog() {
+  const listEl = $("catalogList");
+  listEl.innerHTML = `<div style="color:#d8c8a8;font-size:13px">Загружаю список…</div>`;
+  let entries = await fetchCatalog();
+
+  if (!entries || !entries.length) {
+    entries = [];
+    const candidates = [...new Set([currentBookId].filter(Boolean))];
+    for (const id of candidates) {
+      try {
+        const r = await fetch(bustUrl(`./books/${id}.json`), { cache: "no-store" });
+        if (r.ok) {
+          const d = await r.json();
+          entries.push({ id, title: d.title || id, subtitle: "" });
+        }
+      } catch (_) {}
+    }
+  }
+
+  if (!entries.length) {
+    listEl.innerHTML = `<div style="color:#d8c8a8;font-size:13px;line-height:1.5">Каталог пуст.<code>books/</code> и укажи их ID через запятую в <code>books/catalog.txt</code>.</div>`;
+    return;
+  }
+
+  listEl.innerHTML = "";
+  entries.forEach(item => {
+    const btn = document.createElement("button");
+    const isActive = item.id === currentBookId;
+    btn.className = "toolbtn catalog-item" + (isActive ? " active" : "");
+    btn.innerHTML = `
+      <div>
+        <div class="catalog-title">${escapeHtml(item.title)}</div>
+        ${item.subtitle ? `<div class="catalog-sub">${escapeHtml(item.subtitle)}</div>` : ""}
+      </div>
+      <span class="catalog-meta">${escapeHtml(item.id)}${isActive ? " · открыто" : ""}</span>
+    `;
+    btn.onclick = () => {
+      $("catalogModal").style.display = "none";
+      loadBookFromUrl(item.id);
+      openBook();
+    };
+    listEl.appendChild(btn);
+  });
+}
+
+async function loadBookFromUrl(targetId, triedIds = new Set()) {
+  let id = (targetId || "").replace(/[^a-zA-Z0-9_-]/g, "");
+  const catalog = await fetchCatalog();
+
+  if (!id) {
+    id = catalog?.[0]?.id || "";
+  }
+
+  if (!id) {
+    $("coverName").textContent = "Каталог";
+    $("status").textContent = "В books/catalog.txt не найдено ни одного ID. Открой каталог.";
+    return;
+  }
+
+  currentBookId = id;
+  triedIds.add(id);
+  $("status").textContent = "Загружаю книгу…";
+  try {
+    const res = await fetch(bustUrl(`./books/${id}.json`), { cache: "no-store" });
+    if (!res.ok) {
+      throw new Error(`Файл ./books/${id}.json не найден (${res.status})`);
+    }
+    const data = await res.json();
+    const title = data.title || "Без названия";
+    document.title = `${title} — читатель`;
+    $("coverName").textContent = title;
+    setBookQuery(id);
+
+    const html = Array.isArray(data.pages)
+      ? data.pages.map(p => (typeof p === "string" ? p : (p?.html || p?.text || ""))).join("")
+      : (data.html || "");
+    rawNodes = cleanHTML(html);
+    if (!rawNodes.length) throw new Error("Книга пустая.");
+
+    pages = paginate(rawNodes);
+    pageIndex = Math.min(loadProgress(id), Math.max(0, pages.length - 1));
+    $("status").textContent = catalog && catalog.length > 1
+      ? `Доступно рассказов: ${catalog.length}. Листай свайпом или открой каталог.`
+      : "Готово к чтению. Можно листать свайпом или стрелками.";
+    render();
+  } catch (err) {
+    console.error(err);
+    const fallbackId = catalog?.find(b => !triedIds.has(b.id))?.id;
+    if (fallbackId) {
+      return loadBookFromUrl(fallbackId, triedIds);
+    }
+    $("coverName").textContent = "Каталог";
+    $("status").textContent = `Не удалось загрузить «${id}» (${err.message}). Открой каталог, чтобы выбрать рассказ.`;
+  }
+}
+
+$("openCatalogHome").addEventListener("click", () => {
+  $("catalogModal").style.display = "block";
+  renderCatalog();
+});
+$("openCatalogReader").addEventListener("click", () => {
+  $("catalogModal").style.display = "block";
+  renderCatalog();
+});
+$("closeCatalog").addEventListener("click", () => {
+  $("catalogModal").style.display = "none";
+});
+$("catalogModal").addEventListener("click", e => {
+  if (e.target === $("catalogModal")) $("catalogModal").style.display = "none";
+});
+
+$("openBook").addEventListener("click", openBook);
+$("openBook").addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); openBook(); } });
+$("close").addEventListener("click", closeBook);
+$("prev").addEventListener("click", () => step(-1));
+$("next").addEventListener("click", () => step(1));
+
+$("progress").addEventListener("input", e => {
+  const v = Number(e.target.value);
+  pageIndex = isSinglePage() ? v : v * 2;
+  render();
+  saveProgress();
+});
+
+$("fontDec").addEventListener("click", () => {
+  fontPx -= 1;
+  applyFontSize();
+  repaginate(true);
+  showToast(`Шрифт: ${fontPx} px`);
+});
+
+$("fontInc").addEventListener("click", () => {
+  fontPx += 1;
+  applyFontSize();
+  repaginate(true);
+  showToast(`Шрифт: ${fontPx} px`);
+});
+
+document.querySelector(".page.left").addEventListener("click", () => step(-1));
+document.querySelector(".page.right").addEventListener("click", e => {
+  if (!isSinglePage()) {
+    step(1);
+    return;
+  }
+  const rect = e.currentTarget.getBoundingClientRect();
+  const relX = (e.clientX - rect.left) / rect.width;
+  if (relX < 0.25) step(-1);
+  else if (relX > 0.75) step(1);
+});
+
+let touchStartX = 0, touchStartY = 0;
+$("spread").addEventListener("touchstart", e => {
+  if (e.touches.length !== 1) return;
+  touchStartX = e.touches[0].clientX;
+  touchStartY = e.touches[0].clientY;
+}, { passive: true });
+
+$("spread").addEventListener("touchend", e => {
+  if (!e.changedTouches.length) return;
+  const dx = e.changedTouches[0].clientX - touchStartX;
+  const dy = e.changedTouches[0].clientY - touchStartY;
+  if (Math.abs(dx) > 45 && Math.abs(dx) > Math.abs(dy) * 1.4) {
+    step(dx < 0 ? 1 : -1);
+  }
+}, { passive: true });
+
+document.addEventListener("keydown", e => {
+  if ($("catalogModal").style.display === "block" && e.key === "Escape") {
+    $("catalogModal").style.display = "none";
+    return;
+  }
+  if (!$("reader").classList.contains("visible")) return;
+  if (e.key === "ArrowRight" || e.key === "PageDown") step(1);
+  if (e.key === "ArrowLeft" || e.key === "PageUp") step(-1);
+  if (e.key === "Escape") closeBook();
+});
+
+window.addEventListener("resize", () => {
+  clearTimeout(resizeTimer);
+  resizeTimer = setTimeout(() => repaginate(true), 220);
+});
+
+window.addEventListener("beforeinstallprompt", e => {
+  e.preventDefault();
+  deferredPrompt = e;
+  $("installBtn").style.display = "block";
+});
+
+$("installBtn").addEventListener("click", async () => {
+  if (!deferredPrompt) return;
+  deferredPrompt.prompt();
+  await deferredPrompt.userChoice;
+  deferredPrompt = null;
+  $("installBtn").style.display = "none";
+});
+
+if ("serviceWorker" in navigator) {
+  window.addEventListener("load", () => {
+    navigator.serviceWorker.register("./sw.js").catch(() => {});
+  });
+}
+
+applyFontSize();
+loadBookFromUrl(initialBookParam);
+</script>
+</body>
+</html>
