@@ -378,7 +378,6 @@ function cleanHTML(html) {
   return [...parsed.body.childNodes].filter(n => n.nodeType === Node.ELEMENT_NODE && (n.textContent.trim() || n.querySelector?.("img") || n.tagName === "BR" || n.tagName === "HR"));
 }
 
-/* Разбивка абзаца с полным сохранением курсива, жирного, подчёркивания и inline-стилей */
 function extractInlineTokens(node, activeTags = []) {
   const tokens = [];
   node.childNodes.forEach(child => {
@@ -401,7 +400,7 @@ function extractInlineTokens(node, activeTags = []) {
 }
 
 function escapeHtml(s) {
-  return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 }
 
 function tokensToHtml(tokens) {
@@ -584,20 +583,26 @@ function closeBook() {
   $("home").classList.remove("hidden");
 }
 
+function bustUrl(path) {
+  const sep = path.includes("?") ? "&" : "?";
+  return `${path}${sep}v=${Date.now()}`;
+}
+
 /* Каталог рассказов: сначала ./books/catalog.txt (одна строка через запятую), затем ./books/index.json */
 async function fetchCatalog() {
   try {
-    const txtRes = await fetch("./books/catalog.txt", { cache: "no-cache" });
+    const txtRes = await fetch(bustUrl("./books/catalog.txt"), { cache: "no-store" });
     if (txtRes.ok) {
-      const raw = await txtRes.text();
+      const raw = (await txtRes.text()).replace(/^\uFEFF/, "");
       const ids = raw
-        .split(",")
+        .split(/[,\n]+/)
         .map(s => s.trim().replace(/\.json$/i, "").replace(/[^a-zA-Z0-9_-]/g, ""))
         .filter(Boolean);
-      if (ids.length) {
-        return Promise.all(ids.map(async id => {
+      const uniqueIds = [...new Set(ids)];
+      if (uniqueIds.length) {
+        return Promise.all(uniqueIds.map(async id => {
           try {
-            const r = await fetch(`./books/${id}.json`, { cache: "no-cache" });
+            const r = await fetch(bustUrl(`./books/${id}.json`), { cache: "no-store" });
             if (r.ok) {
               const d = await r.json();
               return { id, title: d.title || id, subtitle: d.subtitle || "" };
@@ -610,7 +615,7 @@ async function fetchCatalog() {
   } catch (_) {}
 
   try {
-    const res = await fetch("./books/index.json", { cache: "no-cache" });
+    const res = await fetch(bustUrl("./books/index.json"), { cache: "no-store" });
     if (!res.ok) return null;
     const data = await res.json();
     const list = Array.isArray(data) ? data : (Array.isArray(data.books) ? data.books : []);
@@ -638,7 +643,7 @@ async function renderCatalog() {
     const candidates = [...new Set([currentBookId].filter(Boolean))];
     for (const id of candidates) {
       try {
-        const r = await fetch(`./books/${id}.json`, { cache: "no-cache" });
+        const r = await fetch(bustUrl(`./books/${id}.json`), { cache: "no-store" });
         if (r.ok) {
           const d = await r.json();
           entries.push({ id, title: d.title || id, subtitle: "" });
@@ -648,7 +653,7 @@ async function renderCatalog() {
   }
 
   if (!entries.length) {
-    listEl.innerHTML = `<div style="color:#d8c8a8;font-size:13px;line-height:1.5">Список пуст. Положи JSON-файлы в папку <code>books/</code> и перечисли их в <code>books/index.json</code>.</div>`;
+    listEl.innerHTML = `<div style="color:#d8c8a8;font-size:13px;line-height:1.5">Список пуст. Положи JSON-файлы в папку <code>books/</code> и укажи их ID через запятую в <code>books/catalog.txt</code>.</div>`;
     return;
   }
 
@@ -673,7 +678,7 @@ async function renderCatalog() {
   });
 }
 
-async function loadBookFromUrl(targetId) {
+async function loadBookFromUrl(targetId, triedIds = new Set()) {
   let id = (targetId || "").replace(/[^a-zA-Z0-9_-]/g, "");
   const catalog = await fetchCatalog();
 
@@ -681,13 +686,18 @@ async function loadBookFromUrl(targetId) {
     id = catalog?.[0]?.id || "";
   }
 
+  if (!id) {
+    $("coverName").textContent = "Каталог";
+    $("status").textContent = "В books/catalog.txt не найдено ни одного ID. Открой каталог.";
+    return;
+  }
+
   currentBookId = id;
+  triedIds.add(id);
   $("status").textContent = "Загружаю книгу…";
   try {
-    const res = await fetch(`./books/${id}.json`, { cache: "no-cache" });
+    const res = await fetch(bustUrl(`./books/${id}.json`), { cache: "no-store" });
     if (!res.ok) {
-      const fallbackId = catalog?.find(b => b.id !== id)?.id;
-      if (fallbackId) return loadBookFromUrl(fallbackId);
       throw new Error(`Файл ./books/${id}.json не найден (${res.status})`);
     }
     const data = await res.json();
@@ -696,7 +706,9 @@ async function loadBookFromUrl(targetId) {
     $("coverName").textContent = title;
     setBookQuery(id);
 
-    const html = Array.isArray(data.pages) ? data.pages.join("") : (data.html || "");
+    const html = Array.isArray(data.pages)
+      ? data.pages.map(p => (typeof p === "string" ? p : (p?.html || p?.text || ""))).join("")
+      : (data.html || "");
     rawNodes = cleanHTML(html);
     if (!rawNodes.length) throw new Error("Книга пустая.");
 
@@ -708,6 +720,10 @@ async function loadBookFromUrl(targetId) {
     render();
   } catch (err) {
     console.error(err);
+    const fallbackId = catalog?.find(b => !triedIds.has(b.id))?.id;
+    if (fallbackId) {
+      return loadBookFromUrl(fallbackId, triedIds);
+    }
     $("coverName").textContent = "Каталог";
     $("status").textContent = `Не удалось загрузить «${id}» (${err.message}). Открой каталог, чтобы выбрать рассказ.`;
   }
