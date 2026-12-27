@@ -1,1 +1,1 @@
-chapter-1, chapter-2, chapter-3, filler-chapter-3.5, chapter-4
+chapter-1, chapter-2, chapter-3, filler-chapter, chapter-4
